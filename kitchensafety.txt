@@ -1,0 +1,88 @@
+// -------------------------------------------------------------
+// SMART KITCHEN SAFETY SYSTEM (ESP32)
+// Components: MQ-2 Gas Sensor, KY-026 Flame Sensor, DHT11, LEDs, Buzzer
+// -------------------------------------------------------------
+// MQ-2 AO → GPIO34 (Analog input, 5V power required)
+// KY-026 DO → GPIO23 (Digital input, LOW = flame detected)
+// DHT11 DATA → GPIO4
+// Red LED → GPIO18
+// Green LED → GPIO5
+// Buzzer → GPIO19
+// -------------------------------------------------------------
+
+#include "DHT.h"
+
+#define DHTPIN 4
+#define DHTTYPE DHT11
+DHT dht(DHTPIN, DHTTYPE);
+
+#define MQ2_SENSOR    34
+#define FLAME_SENSOR  23
+#define RED_LED       18
+#define GREEN_LED     5
+#define BUZZER        19
+#define GAS_THRESHOLD 1000   // Adjust after testing
+#define TEMP_THRESHOLD 45.0  // Temperature alert threshold in °C
+
+void setup() {
+  Serial.begin(115200);
+  Serial.println("\n=== SMART KITCHEN SAFETY SYSTEM STARTED ===");
+
+  pinMode(MQ2_SENSOR, INPUT);
+  pinMode(FLAME_SENSOR, INPUT);
+  pinMode(RED_LED, OUTPUT);
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+
+  digitalWrite(GREEN_LED, HIGH);
+  digitalWrite(RED_LED, LOW);
+  digitalWrite(BUZZER, LOW);
+
+  dht.begin();
+}
+
+void loop() {
+  // --- Read Sensors ---
+  int gasValue = analogRead(MQ2_SENSOR);
+  int flameDetected = digitalRead(FLAME_SENSOR);
+  float humidity = dht.readHumidity();
+  float temperature = dht.readTemperature();  // °C
+
+  // --- Display Readings ---
+  Serial.println("--------------------------------------------------");
+  Serial.print("Gas Value: ");
+  Serial.print(gasValue);
+  Serial.print(" | Flame: ");
+  Serial.print(flameDetected == LOW ? "🔥 Detected" : "None");
+  Serial.print(" | Temp: ");
+  Serial.print(temperature);
+  Serial.print(" °C | Humidity: ");
+  Serial.print(humidity);
+  Serial.println(" %");
+
+  // --- Check Alerts ---
+  bool gasAlert = gasValue > GAS_THRESHOLD;
+  bool flameAlert = (flameDetected == LOW);
+  bool tempAlert = (!isnan(temperature) && temperature > TEMP_THRESHOLD);
+
+  if (gasAlert || flameAlert || tempAlert) {
+    // ALERT STATE
+    digitalWrite(RED_LED, HIGH);
+    digitalWrite(GREEN_LED, LOW);
+    digitalWrite(BUZZER, HIGH);
+
+    Serial.println("🚨 ALERT! Hazard detected!");
+    if (gasAlert) Serial.println("⚠️ High Gas/Smoke Detected!");
+    if (flameAlert) Serial.println("🔥 Flame Detected!");
+    if (tempAlert) Serial.println("🌡️ High Temperature!");
+  } 
+  else {
+    // SAFE STATE
+    digitalWrite(RED_LED, LOW);
+    digitalWrite(GREEN_LED, HIGH);
+    digitalWrite(BUZZER, LOW);
+    Serial.println("✅ System Safe — Normal conditions.");
+  }
+
+  delay(2000);
+}
